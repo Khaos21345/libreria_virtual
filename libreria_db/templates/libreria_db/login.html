@@ -2,16 +2,17 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:100,300,400,700">
     <link rel="stylesheet" href="https://netdna.bootstrapcdn.com/font-awesome/4.0.3/css/font-awesome.css">
-    
+
     {% load static %}
     <link rel="stylesheet" href="{% static 'libreria_db/css/login.css' %}">
 </head>
 <body>
 
-    <form class="login-form" method="POST">
+    <form class="login-form" method="POST" action="{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
         {% csrf_token %}
         <p class="login-text">
             <span class="fa-stack fa-lg">
@@ -19,17 +20,27 @@
                 <i class="fa fa-lock fa-stack-1x"></i>
             </span>
         </p>
+
+        {% if messages %}
+            <div class="login-messages">
+                {% for message in messages %}
+                    <p>{{ message }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
         <input type="text" name="username" class="login-username" autofocus="true" required="true" placeholder="Usuario" />
         <input type="password" name="password" class="login-password" required="true" placeholder="Contraseña" />
         <input type="submit" name="Login" value="Login" class="login-submit" />
     </form>
-    
+
     <a href="#" class="login-forgot-pass">forgot password?</a>
     <div class="underlay-photo"></div>
     <div class="underlay-black"></div>
+
     <script>
     document.addEventListener("DOMContentLoaded", function() {
-        // Seleccionamos tanto los inputs de texto, contraseña como textareas
+        // 1. Validación estricta de máximo 30 caracteres
         const campos = document.querySelectorAll('input[type="text"], input[type="password"], textarea');
 
         campos.forEach(campo => {
@@ -52,7 +63,46 @@
                 }
             });
         });
+
+        // 2. Obtener y guardar los tokens JWT (access y refresh) desde /api/login/
+        const formLogin = document.querySelector(".login-form");
+        if (formLogin) {
+            formLogin.addEventListener("submit", async function(e) {
+                e.preventDefault();
+
+                const username = formLogin.querySelector('input[name="username"]').value;
+                const password = formLogin.querySelector('input[name="password"]').value;
+
+                try {
+                    const resp = await fetch("/api/login/", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ username: username, password: password })
+                    });
+
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        if (data.access) {
+                            localStorage.setItem("api_token", data.access);
+                        }
+                        if (data.refresh) {
+                            localStorage.setItem("refresh_token", data.refresh);
+                        }
+                        if (data.sesion_id) {
+                            localStorage.setItem("sesion_id", data.sesion_id);
+                        }
+                    }
+                } catch (err) {
+                    console.error("No se pudo obtener el token de la API:", err);
+                }
+
+                // Continuamos con el inicio de sesión normal de Django (sesión web + redirección ?next=)
+                formLogin.submit();
+            });
+        }
     });
-</script>
+    </script>
 </body>
 </html>

@@ -31,21 +31,18 @@
                     <strong style="color: #2c221e; font-family: 'Playfair Display', serif; font-size: 1.05rem;">"{{ libro.titulo }}"</strong><br>
                     del registro de la biblioteca. Esta operación no se puede revertir.
                 </p>
+
+                <div id="error-eliminar" class="alert alert-danger rounded-3 p-2 small mb-3 d-none"></div>
                 
-                <!-- Formulario de eliminación -->
-                <form method="POST">
-                    {% csrf_token %}
+                <div class="d-flex justify-content-center gap-3 pt-2">
+                    <a href="{% url 'inicio' %}" class="btn btn-outline-secondary px-4 py-2 rounded-pill fw-medium">
+                        <i class="fa-solid fa-arrow-left me-1"></i> Cancelar
+                    </a>
                     
-                    <div class="d-flex justify-content-center gap-3 pt-2">
-                        <a href="{% url 'inicio' %}" class="btn btn-outline-secondary px-4 py-2 rounded-pill fw-medium">
-                            <i class="fa-solid fa-arrow-left me-1"></i> Cancelar
-                        </a>
-                        
-                        <button type="submit" class="btn px-4 py-2 rounded-pill shadow-sm" style="background-color: #d9534f; color: white; font-weight: 600; transition: all 0.3s ease;">
-                            <i class="fa-solid fa-trash-can me-1"></i> Sí, Eliminar
-                        </button>
-                    </div>
-                </form>
+                    <button type="button" onclick="eliminarLibro({{ libro.id }})" class="btn px-4 py-2 rounded-pill shadow-sm" style="background-color: #d9534f; color: white; font-weight: 600; transition: all 0.3s ease;">
+                        <i class="fa-solid fa-trash-can me-1"></i> Sí, Eliminar
+                    </button>
+                </div>
 
             </div>
         </div>
@@ -61,4 +58,32 @@
         box-shadow: 0 4px 12px rgba(217, 83, 79, 0.3) !important;
     }
 </style>
+
+<script>
+async function eliminarLibro(libroId) {
+    const token = localStorage.getItem("api_token");
+    const errorBox = document.getElementById("error-eliminar");
+
+    const headers = {};
+    if (token) {
+        headers["Authorization"] = `Token ${token}`;
+    }
+
+    const resp = await fetch(`/api/libros/${libroId}/`, {
+        method: "DELETE",
+        headers: headers
+    });
+
+    if (resp.ok || resp.status === 204) {
+        window.location.href = "{% url 'inicio' %}";
+    } else {
+        const data = await resp.json().catch(() => ({}));
+        if (errorBox) {
+            errorBox.classList.remove("d-none");
+            errorBox.textContent = `Error (${resp.status}): ` + JSON.stringify(data);
+        }
+        console.error("Error DELETE:", resp.status, data);
+    }
+}
+</script>
 {% endblock %}
